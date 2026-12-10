@@ -16,6 +16,56 @@
 - 输出 CSV 购买日志
 - 两种使用方式：图形界面 `gui.py`、命令行 `chroma_buyer.py`
 
+## 购买逻辑
+
+整体分四步：**拉数据 → 筛候选 → 排顺序 → 逐单购买**。
+
+### 1. 拉取数据（只读）
+
+| 数据 | 接口 |
+| --- | --- |
+| 蓝精粹余额 | `GET /lol-inventory/v1/wallet`（字段 `lol_blue_essence`） |
+| 商品目录 | `GET /lol-store/v1/catalog` |
+| 已拥有皮肤/炫彩 | `GET /lol-inventory/v1/inventory?inventoryTypes=["CHAMPION_SKIN"]` |
+| 已拥有英雄 | `GET /lol-champions/v1/owned-champions-minimal` |
+| 英雄熟练度 | `GET /lol-champion-mastery/v1/local-player/champion-mastery`（精通积分近似场次） |
+| 炫彩色值 | `GET /lol-game-data/assets/v1/skins.json`（仅颜色筛选时） |
+
+### 2. 筛选候选（全部满足才进入队列）
+
+- 商品为炫彩：`inventoryType=CHAMPION_SKIN` 且 `subInventoryType=RECOLOR`
+- `active=true`
+- 有蓝色精粹价格：`prices[].currency=IP`
+- 单价 ≤ 上限（默认 2000），**10000 精粹的神话炫彩在此被排除**
+- 未拥有该炫彩（itemId 不在已拥有列表）
+- `itemRequirements` 校验：对应英雄已拥有、原皮肤已拥有，否则不买
+- 勾选颜色时，色卡分类需命中：黑（亮度≤0.22）/ 白（亮度≥0.78 且饱和度≤0.18）/ 粉（色相 285°–20°，饱和度≥0.3）
+
+### 3. 排购买顺序
+
+- **阶段一（颜色优先）**：颜色命中的款，按“英雄熟练度从高到低 → 同英雄按 itemId”排序，先全部买完
+- **阶段二（按皮肤轮换）**：剩余款按**原皮肤 ID** 分组，组内按 itemId 升序；每轮每个皮肤只取 1 个，所有皮肤都轮过一件后才进入下一轮
+  - 皮肤组顺序：所属英雄熟练度从高到低，其次英雄 ID、皮肤 ID
+  - 保证每个皮肤先各得 1 个，不会出现某皮肤 5 个、另一个只 1 个
+
+### 4. 逐单购买
+
+- 请求：`POST /lol-purchase-widget/v2/purchaseItems`，body 含 `itemKey`（类型+itemId）、`currencyType=IP`、`price`、`quantity=1`、`source=cdp`
+- 成功判定：HTTP 200 且返回包含 `transactions`；失败则记录并跳过
+- 节奏：每单之间随机间隔 0.8–1.5 秒；每 10 单重新拉真实余额校准
+
+### 停止条件
+
+- 余额小于下一件价格（自动停止）
+- 达到 `--limit` 购买上限
+- 清单买完，或手动点击“停止”（当前这一单完成后停止）
+
+### 安全与去重
+
+- 预览阶段只读，不产生任何消耗；确认后才真实下单
+- 每次运行都会重新拉取已拥有列表，已买过的不会重复购买
+- 购买记录写入 `chroma_buy_*.csv` 日志
+
 ## 环境要求
 
 - Windows 10 / 11
