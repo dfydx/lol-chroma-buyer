@@ -134,7 +134,7 @@ class App:
             q, stats = cb.build_queue(lcu, max_price, self._colors())
             self.items = q
             if self._colors():
-                self._log("候选: %d 个；颜色筛选后: %d 个（优先）；轮换补充: %d 个"
+                self._log("候选: %d 个；颜色筛选后: %d 个（优先）；按皮肤轮换补充: %d 个"
                           % (stats["base"], stats.get("color", 0), stats.get("rest", 0)))
             else:
                 self._log("候选: %d 个（未按颜色筛选）" % stats["base"])

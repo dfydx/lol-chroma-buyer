@@ -226,6 +226,7 @@ def build_queue(lcu: Lcu, max_price: int, colors_filter=None):
             continue
         reqs = it.get("itemRequirements") or []
         champ_id = None
+        skin_id = None
         ok = True
         for r in reqs:
             t, v = r.get("inventoryType"), int(r.get("itemId"))
@@ -234,16 +235,18 @@ def build_queue(lcu: Lcu, max_price: int, colors_filter=None):
                 if v not in champ_ids:
                     ok = False
             elif t == "CHAMPION_SKIN":
+                skin_id = v
                 if v not in owned:
                     ok = False
         if not ok:
             continue
         stats["base"] += 1
         champ_id = champ_id or -1
+        skin_id = skin_id or iid
         champ_name = champ_names.get(champ_id) or (it.get("tags") or ["英雄%s" % champ_id])[0]
         color = classify_color(chroma_colors.get(iid)) if colors_filter else ""
         cands.append({"id": iid, "name": item_name(it), "price": price,
-                      "champ_id": champ_id, "champion": champ_name,
+                      "champ_id": champ_id, "skin_id": skin_id, "champion": champ_name,
                       "champion_points": mastery.get(champ_id, 0), "color": color})
 
     # 阶段1: 颜色命中的款，按英雄场次 + itemId 排序
@@ -253,17 +256,19 @@ def build_queue(lcu: Lcu, max_price: int, colors_filter=None):
         phase1.sort(key=lambda c: (-c["champion_points"], c["champ_id"], c["id"]))
     else:
         phase1 = []
-    # 阶段2: 其余候选，按"每个英雄/皮肤先买一个"轮换
+    # 阶段2: 其余候选，按"每个皮肤先买一个"轮换（皮肤顺序按英雄场次）
     rest = [c for c in cands if c not in phase1]
-    by_champ = {}
+    by_skin = {}
     for c in sorted(rest, key=lambda x: x["id"]):
-        by_champ.setdefault(c["champ_id"], []).append(c)
-    champ_order = sorted(by_champ, key=lambda k: (-mastery.get(k, 0), k))
+        by_skin.setdefault(c["skin_id"], []).append(c)
+    skin_meta = {sid: (items[0]["champ_id"], items[0]["champion_points"])
+                 for sid, items in by_skin.items()}
+    skin_order = sorted(by_skin, key=lambda s: (-skin_meta[s][1], skin_meta[s][0], s))
     rr = []
-    while any(by_champ[k] for k in champ_order):
-        for k in champ_order:
-            if by_champ[k]:
-                rr.append(by_champ[k].pop(0))
+    while any(by_skin[s] for s in skin_order):
+        for s in skin_order:
+            if by_skin[s]:
+                rr.append(by_skin[s].pop(0))
     stats["rest"] = len(rr)
     return phase1 + rr, stats
 
@@ -314,7 +319,7 @@ def main() -> None:
         print("目录中已按单价排除(>%d 精粹)的炫彩: %d 个" % (args.max_price, stats["excluded"]))
     if colors_filter:
         print("颜色筛选[%s]后: %d 个（优先购买）" % ("+".join(sorted(colors_filter)), stats["color"]))
-        print("其余按每英雄先买一个轮换补充: %d 个" % stats.get("rest", 0))
+        print("其余按每个皮肤先买一个轮换补充: %d 个" % stats.get("rest", 0))
     print("最终购买清单: %d 个 / %d 个英雄，共需 %s 精粹" % (len(queue), champ_count, format(total_cost, ",")))
     print("余额实际可买: %d 个" % affordable)
     print("=" * 60)
