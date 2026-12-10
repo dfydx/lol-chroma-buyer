@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 .venv/
 chroma_buy_*.csv
+build/
+dist/
+.venv-build/
+*.spec

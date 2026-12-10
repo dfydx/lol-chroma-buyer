@@ -25,6 +25,12 @@
 
 ## 安装
 
+### 方式 A：直接下载 exe（无需 Python）
+
+在 [Releases](https://github.com/dfydx/lol-chroma-buyer/releases) 下载 `LoLChromaBuyer.exe`，双击运行（会请求管理员权限）。
+
+### 方式 B：源码运行
+
 ```bash
 pip install -r requirements.txt
 ```

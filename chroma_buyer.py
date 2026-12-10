@@ -46,13 +46,23 @@ def is_admin() -> bool:
 
 
 def ensure_admin() -> None:
-    if os.name == "nt" and not is_admin():
+    if os.name != "nt" or is_admin():
+        return
+    try:
         print("需要管理员权限读取 LCU 凭据，正在请求提权...")
+    except Exception:
+        pass
+    if getattr(sys, "frozen", False):
+        params = " ".join('"%s"' % a if " " in a else a for a in sys.argv[1:])
+    else:
         params = " ".join('"%s"' % a if " " in a else a for a in sys.argv)
-        rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1)
-        if rc <= 32:
+    rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1)
+    if rc <= 32:
+        try:
             print("提权失败或被取消，请右键以管理员身份运行。")
-        sys.exit(0)
+        except Exception:
+            pass
+    sys.exit(0)
 
 
 # ---------------------------------------------------------------- LCU 连接
@@ -66,6 +76,7 @@ def creds_from_cmdline():
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command", ps],
             capture_output=True, text=True, timeout=25,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         ).stdout or ""
     except Exception:
         return None
