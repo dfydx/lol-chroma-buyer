@@ -11,7 +11,7 @@
 - 只买**未拥有**、且**已拥有对应英雄和原皮肤**的炫彩（读取商品 `itemRequirements` 判断）
 - 只买蓝色精粹标价的款，默认单价上限 2000，自动排除 10000 精粹款
 - 购买顺序：按英雄场次（精通积分）从多到少；先买颜色命中的款，其余按“每个皮肤先买一个”轮换
-- 支持颜色筛选：黑色系 / 粉色系（依据客户端色卡数据）
+- 支持颜色筛选：黑色系 / 白色系 / 粉色系（依据客户端色卡数据）
 - 余额不足自动停止；单个购买失败自动跳过并继续
 - 输出 CSV 购买日志
 - 两种使用方式：图形界面 `gui.py`、命令行 `chroma_buyer.py`
@@ -48,14 +48,14 @@ python gui.py
 # 只扫描预览，不购买
 python chroma_buyer.py --dry-run
 
-# 只买黑色+粉色系
-python chroma_buyer.py --dry-run --colors black,pink
+# 只买黑色+白色+粉色系
+python chroma_buyer.py --dry-run --colors black,white,pink
 
 # 真实购买（交互输入 yes 确认）
-python chroma_buyer.py --colors black,pink
+python chroma_buyer.py --colors black,white,pink
 
 # 跳过确认、最多买 50 个
-python chroma_buyer.py --colors black,pink --yes --limit 50
+python chroma_buyer.py --colors black,white,pink --yes --limit 50
 ```
 
 ### 参数说明
@@ -64,7 +64,7 @@ python chroma_buyer.py --colors black,pink --yes --limit 50
 | --- | --- | --- |
 | `--dry-run` | 只扫描预览，不购买 | 关闭 |
 | `--yes` | 跳过确认直接购买 | 关闭 |
-| `--colors` | 颜色筛选，可选 `black,pink`，留空为不筛选 | 空 |
+| `--colors` | 颜色筛选，可选 `black,white,pink` 的组合，留空为不筛选 | 空 |
 | `--max-price` | 单价上限（蓝色精粹） | 2000 |
 | `--limit` | 最多购买数量，0 表示不限 | 0 |
 | `--min-interval` / `--max-interval` | 每单之间的随机间隔（秒） | 0.8 / 1.5 |
@@ -113,7 +113,10 @@ python chroma_buyer.py --colors black,pink --yes --limit 50
 - 原皮肤/英雄未拥有（脚本不会买没有原皮肤的炫彩）
 
 **为什么“彩色”筛选不了？**
-客户端游戏数据里每个炫彩只有 1 个色值（`colors` 数组），不存在“多色/彩色”数据，因此只能按色卡识别黑色系与粉色系。
+客户端游戏数据里每个炫彩只有 1 个色值（`colors` 数组），不存在“多色/彩色”数据，因此只能按色卡识别黑色系、白色系与粉色系。
+
+**10000 精粹的炫彩会被买吗？**
+不会。默认 `--max-price 2000`，目录中单价高于上限的炫彩（如 10000 精粹的神话炫彩「魔女 乐芙兰 嫉妒」）会被直接排除，预览里会显示“已按单价排除 N 个”。
 
 **为什么没有买 10000 精粹的炫彩？**
 默认 `--max-price 2000`，需要时可自行调整。

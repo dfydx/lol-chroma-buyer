@@ -37,8 +37,10 @@ class App:
         opt = ttk.Frame(self.root, padding=(8, 0))
         opt.pack(fill=tk.X)
         self.var_black = tk.BooleanVar(value=True)
+        self.var_white = tk.BooleanVar(value=True)
         self.var_pink = tk.BooleanVar(value=True)
         ttk.Checkbutton(opt, text="黑色系", variable=self.var_black).pack(side=tk.LEFT)
+        ttk.Checkbutton(opt, text="白色系", variable=self.var_white).pack(side=tk.LEFT, padx=(8, 0))
         ttk.Checkbutton(opt, text="粉色系", variable=self.var_pink).pack(side=tk.LEFT, padx=(8, 0))
         ttk.Label(opt, text="单价上限").pack(side=tk.LEFT, padx=(20, 4))
         self.var_price = tk.StringVar(value="2000")
@@ -108,6 +110,8 @@ class App:
         c = set()
         if self.var_black.get():
             c.add("black")
+        if self.var_white.get():
+            c.add("white")
         if self.var_pink.get():
             c.add("pink")
         return c or None
@@ -134,6 +138,9 @@ class App:
                           % (stats["base"], stats.get("color", 0), stats.get("rest", 0)))
             else:
                 self._log("候选: %d 个（未按颜色筛选）" % stats["base"])
+            if stats.get("excluded"):
+                self._log("目录中已按单价排除（>%d 精粹）的炫彩: %d 个"
+                          % (max_price, stats["excluded"]))
             affordable = min(len(q), bal // max(1, max_price))
             self._status("cand", len(q))
             self._status("afford", affordable)

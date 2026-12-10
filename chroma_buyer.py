@@ -164,7 +164,7 @@ def load_chroma_colors(lcu: Lcu) -> dict:
 
 
 def classify_color(hex_colors) -> str:
-    """按客户端色卡分类: black / pink / other / unknown"""
+    """按客户端色卡分类: black / white / pink / other / unknown"""
     if not hex_colors:
         return "unknown"
     vals = []
@@ -180,8 +180,11 @@ def classify_color(hex_colors) -> str:
     if not vals:
         return "unknown"
     avg_v = sum(v for _, _, v in vals) / len(vals)
+    avg_s = sum(s for _, s, _ in vals) / len(vals)
     if avg_v <= 0.22:
         return "black"
+    if avg_v >= 0.78 and avg_s <= 0.18:
+        return "white"
     for h, s, v in vals:
         if ((h >= 285 or h <= 20) and s >= 0.30 and v >= 0.25):
             return "pink"
@@ -206,14 +209,17 @@ def build_queue(lcu: Lcu, max_price: int, colors_filter=None):
     chroma_colors = load_chroma_colors(lcu) if colors_filter else {}
 
     cands = []
-    stats = {"base": 0, "color": 0}
+    stats = {"base": 0, "color": 0, "excluded": 0}
     for it in catalog:
         if it.get("inventoryType") != "CHAMPION_SKIN" or it.get("subInventoryType") != "RECOLOR":
             continue
         if not it.get("active", True):
             continue
         price = ip_price(it)
-        if price is None or price > max_price:
+        if price is None:
+            continue
+        if price > max_price:
+            stats["excluded"] += 1
             continue
         iid = int(it["itemId"])
         if iid in owned:
@@ -304,6 +310,8 @@ def main() -> None:
     print("=" * 60)
     print("蓝精粹余额: %s" % format(balance, ","))
     print("候选(未拥有原皮肤已拥有, 单价<=%d, 排除更高价): %d 个" % (args.max_price, stats["base"]))
+    if stats.get("excluded"):
+        print("目录中已按单价排除(>%d 精粹)的炫彩: %d 个" % (args.max_price, stats["excluded"]))
     if colors_filter:
         print("颜色筛选[%s]后: %d 个（优先购买）" % ("+".join(sorted(colors_filter)), stats["color"]))
         print("其余按每英雄先买一个轮换补充: %d 个" % stats.get("rest", 0))
